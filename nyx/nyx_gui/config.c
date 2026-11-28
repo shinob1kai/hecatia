@@ -22,6 +22,127 @@
 #include "config.h"
 #include <libs/fatfs/ff.h>
 
+#define HECATE_CONFIG_PATH          "bootloader/hekate_ipl.ini"
+#define HECATE_CONFIG_TMP_PATH      "bootloader/hekate_ipl.ini.tmp"
+#define HECATE_CONFIG_BAK_PATH      "bootloader/hekate_ipl.ini.bak"
+#define HECATE_CONFIG_CORRUPT_PATH  "bootloader/hekate_ipl.ini.corrupt"
+#define NYX_CONFIG_PATH             "bootloader/nyx.ini"
+#define NYX_CONFIG_TMP_PATH         "bootloader/nyx.ini.tmp"
+#define NYX_CONFIG_BAK_PATH         "bootloader/nyx.ini.bak"
+#define NYX_CONFIG_CORRUPT_PATH     "bootloader/nyx.ini.corrupt"
+
+static bool _ini_has_config(const char *path)
+{
+	bool valid = false;
+	LIST_INIT(sections);
+
+	if (ini_parse(&sections, path, false))
+	{
+		ini_free(&sections);
+		return false;
+	}
+
+	LIST_FOREACH_ENTRY(ini_sec_t, ini_sec, &sections, link)
+	{
+		if (ini_sec->type == INI_CHOICE &&
+			!strcmp(ini_sec->name, "config"))
+		{
+			valid = true;
+			break;
+		}
+	}
+
+	ini_free(&sections);
+	return valid;
+}
+
+static int _restore_ini_from_backup(const char *path, const char *backup,
+	const char *corrupt)
+{
+	if (!_ini_has_config(backup))
+		return 1;
+
+	bool had_current = !f_stat(path, NULL);
+	if (had_current)
+	{
+		f_unlink(corrupt);
+		if (f_rename(path, corrupt))
+			return 1;
+	}
+
+	if (f_rename(backup, path))
+	{
+		if (had_current)
+			f_rename(corrupt, path);
+		return 1;
+	}
+
+	return 0;
+}
+
+static int _commit_ini_file(FIL *fp, const char *temp_path,
+	const char *path, const char *backup_path, const char *corrupt_path)
+{
+	if (f_error(fp) || f_sync(fp) != FR_OK)
+		goto failed;
+	if (f_close(fp) != FR_OK)
+	{
+		f_unlink(temp_path);
+		return 1;
+	}
+
+	bool had_current = !f_stat(path, NULL);
+	bool current_valid = had_current && _ini_has_config(path);
+	const char *restore_path = NULL;
+	if (had_current)
+	{
+		restore_path = current_valid ? backup_path : corrupt_path;
+		f_unlink(restore_path);
+		if (f_rename(path, restore_path))
+			goto failed_closed;
+	}
+
+	if (f_rename(temp_path, path))
+	{
+		if (had_current && restore_path)
+			f_rename(restore_path, path);
+		f_unlink(temp_path);
+		return 1;
+	}
+
+	return 0;
+
+failed:
+	f_close(fp);
+	f_unlink(temp_path);
+	return 1;
+
+failed_closed:
+	f_unlink(temp_path);
+	return 1;
+}
+
+static int _archive_invalid_ini(const char *path, const char *corrupt_path)
+{
+	if (f_stat(path, NULL))
+		return 0;
+
+	f_unlink(corrupt_path);
+	return f_rename(path, corrupt_path) ? 1 : 0;
+}
+
+int restore_config_entry_from_backup()
+{
+	return _restore_ini_from_backup(HECATE_CONFIG_PATH,
+		HECATE_CONFIG_BAK_PATH, HECATE_CONFIG_CORRUPT_PATH);
+}
+
+int restore_nyx_config_entry_from_backup()
+{
+	return _restore_ini_from_backup(NYX_CONFIG_PATH,
+		NYX_CONFIG_BAK_PATH, NYX_CONFIG_CORRUPT_PATH);
+}
+
 void set_default_configuration()
 {
 	h_cfg.t210b01 = hw_get_chip_id() == GP_HIDREV_MAJOR_T210B01;
@@ -49,7 +170,7 @@ void set_default_configuration()
 void set_nyx_default_configuration()
 {
 	n_cfg.theme_bg       = 0x2D2D2D;
-	n_cfg.theme_color    = 167;
+	n_cfg.theme_color    = 5;
 	n_cfg.entries_5_col  = 0;
 	n_cfg.timeoffset     = 0;
 	n_cfg.timedst        = 1;
@@ -69,28 +190,41 @@ int create_config_entry()
 
 	LIST_INIT(ini_sections);
 
-	if (!ini_parse(&ini_sections, "bootloader/hekate_ipl.ini", false))
+	if (!ini_parse(&ini_sections, HECATE_CONFIG_PATH, false))
 		ini_found = true;
 	else
 	{
-		u8 res = f_open(&fp, "bootloader/hekate_ipl.ini", FA_READ);
-		if (res == FR_NO_FILE || res == FR_NO_PATH)
+		ini_free(&ini_sections);
+		LIST_INIT(ini_sections);
+
+		if (!restore_config_entry_from_backup() &&
+			!ini_parse(&ini_sections, HECATE_CONFIG_PATH, false))
 		{
+			ini_found = true;
+		}
+		else
+		{
+			ini_free(&ini_sections);
+			LIST_INIT(ini_sections);
 			f_mkdir("bootloader");
 			f_mkdir("bootloader/ini");
 			f_mkdir("bootloader/payloads");
 			f_mkdir("bootloader/sys");
-		}
-		else
-		{
-			if (!res)
-				f_close(&fp);
-			return 1;
+			if (_archive_invalid_ini(HECATE_CONFIG_PATH,
+				HECATE_CONFIG_CORRUPT_PATH))
+			{
+				return 1;
+			}
 		}
 	}
 
-	if (f_open(&fp, "bootloader/hekate_ipl.ini", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	f_unlink(HECATE_CONFIG_TMP_PATH);
+	if (f_open(&fp, HECATE_CONFIG_TMP_PATH,
+		FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	{
+		ini_free(&ini_sections);
 		return 1;
+	}
 
 	// Add config entry.
 	f_puts("[config]\nautoboot=", &fp);
@@ -179,9 +313,9 @@ int create_config_entry()
 		ini_free(&ini_sections);
 	}
 
-	f_close(&fp);
-
-	return 0;
+	return _commit_ini_file(&fp, HECATE_CONFIG_TMP_PATH,
+		HECATE_CONFIG_PATH, HECATE_CONFIG_BAK_PATH,
+		HECATE_CONFIG_CORRUPT_PATH);
 }
 
 int create_nyx_config_entry(bool force_unmount)
@@ -197,8 +331,14 @@ int create_nyx_config_entry(bool force_unmount)
 	// Make sure that bootloader folder exists.
 	f_mkdir("bootloader");
 
-	if (f_open(&fp, "bootloader/nyx.ini", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	f_unlink(NYX_CONFIG_TMP_PATH);
+	if (f_open(&fp, NYX_CONFIG_TMP_PATH,
+		FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	{
+		if (force_unmount || !sd_mounted)
+			sd_unmount();
 		return 1;
+	}
 
 	// Add config entry.
 	f_puts("[config]\nthemebg=", &fp);
@@ -247,10 +387,12 @@ int create_nyx_config_entry(bool force_unmount)
 
 	f_puts("\n", &fp);
 
-	f_close(&fp);
+	int result = _commit_ini_file(&fp, NYX_CONFIG_TMP_PATH,
+		NYX_CONFIG_PATH, NYX_CONFIG_BAK_PATH,
+		NYX_CONFIG_CORRUPT_PATH);
 
 	if (force_unmount || !sd_mounted)
 		sd_unmount();
 
-	return 0;
+	return result;
 }

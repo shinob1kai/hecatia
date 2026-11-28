@@ -41,4 +41,5 @@ void set_default_configuration()
 	h_cfg.eks = NULL;
 	h_cfg.rcm_patched = fuse_check_patched_rcm();
 	h_cfg.emummc_force_disable = false;
+	h_cfg.autoboot_failsafe = false;
 }

@@ -28,7 +28,7 @@ TRACK_LDFLAGS = $(BUILDDIR)/.ldflags
 
 # Main and graphics.
 OBJS =  start exception_handlers nyx heap gfx \
-		gui gui_info gui_tools gui_options gui_emmc_tools gui_emummc_tools gui_tools_partition_manager \
+		gui gui_hecatia gui_info gui_tools gui_options gui_emmc_tools gui_emummc_tools gui_tools_partition_manager \
 		fe_emummc_tools fe_emmc_tools
 
 # Hardware.
@@ -70,6 +70,7 @@ FFCFG_INC := '"../nyx/$(SOURCEDIR)/libs/fatfs/ffconf.h"'
 ################################################################################
 
 CUSTOMDEFINES := -DNYX_LOAD_ADDR=$(NYX_LOAD_ADDR) -DNYX_MAGIC=$(NYX_MAGIC)
+CUSTOMDEFINES += -DHECATIA_VER_MJ=$(HECATIAVERSION_MAJOR) -DHECATIA_VER_MN=$(HECATIAVERSION_MINOR) -DHECATIA_VER_HF=$(HECATIAVERSION_HOTFX) -DHECATIA_VER_RL=$(HECATIAVERSION_REL)
 CUSTOMDEFINES += -DNYX_VER_MJ=$(NYXVERSION_MAJOR) -DNYX_VER_MN=$(NYXVERSION_MINOR) -DNYX_VER_HF=$(NYXVERSION_HOTFX) -DNYX_VER_RL=$(NYXVERSION_REL)
 
 # BDK defines.

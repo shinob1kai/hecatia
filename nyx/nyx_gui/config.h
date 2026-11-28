@@ -65,5 +65,7 @@ void set_default_configuration();
 void set_nyx_default_configuration();
 int create_config_entry();
 int create_nyx_config_entry(bool force_unmount);
+int restore_config_entry_from_backup();
+int restore_nyx_config_entry_from_backup();
 
 #endif /* _CONFIG_H_ */

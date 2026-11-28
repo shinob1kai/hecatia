@@ -57,6 +57,7 @@ FFCFG_INC := '"../$(SOURCEDIR)/libs/fatfs/ffconf.h"'
 
 CUSTOMDEFINES := -DIPL_LOAD_ADDR=$(IPL_LOAD_ADDR) -DBL_MAGIC=$(IPL_MAGIC)
 CUSTOMDEFINES += -DBL_VER_MJ=$(BLVERSION_MAJOR) -DBL_VER_MN=$(BLVERSION_MINOR) -DBL_VER_HF=$(BLVERSION_HOTFX) -DBL_VER_RL=$(BLVERSION_REL)
+CUSTOMDEFINES += -DHECATIA_VER_MJ=$(HECATIAVERSION_MAJOR) -DHECATIA_VER_MN=$(HECATIAVERSION_MINOR) -DHECATIA_VER_HF=$(HECATIAVERSION_HOTFX) -DHECATIA_VER_RL=$(HECATIAVERSION_REL)
 CUSTOMDEFINES += -DNYX_VER_MJ=$(NYXVERSION_MAJOR) -DNYX_VER_MN=$(NYXVERSION_MINOR) -DNYX_VER_HF=$(NYXVERSION_HOTFX) -DNYX_VER_RL=$(NYXVERSION_REL)
 
 # BDK defines.
@@ -84,7 +85,16 @@ NYXDIR := $(wildcard nyx)
 LDRDIR := $(wildcard loader)
 TOOLSLZ := $(wildcard tools/lz)
 TOOLSB2C := $(wildcard tools/bin2c)
-TOOLS := $(TOOLSLZ) $(TOOLSB2C)
+TOOLSBMP := $(wildcard tools/bmp2rle)
+TOOLS := $(TOOLSLZ) $(TOOLSB2C) $(TOOLSBMP)
+
+BOOTLOGO_SRC := res/bootlogo/bootC_Hecatia.bmp
+BOOTLOGO_HDR := $(BUILDTDIR)/hecatia_bootlogo.h
+ifeq ($(OS),Windows_NT)
+TOOLSBMP_BIN := $(TOOLSBMP)/bmp2rle.exe
+else
+TOOLSBMP_BIN := $(TOOLSBMP)/bmp2rle
+endif
 
 ifndef IPLECHO
 T := $(shell $(MAKE) $(BUILDTDIR)/$(TARGET).elf --no-print-directory -nrRf $(firstword $(MAKEFILE_LIST)) IPLECHO="IPLOBJ" | grep -c "IPLOBJ")
@@ -94,9 +104,18 @@ C = $(words $N)$(eval N := x $N)
 IPLECHO = echo -ne "\r`expr "  [\`expr $C '*' 100 / $T\`" : '.*\(....\)$$'`%]\033[K"
 endif
 
+PYTHON ?= python
+
 ################################################################################
 
 .PHONY: all clean $(LDRDIR) $(TOOLS) $(NYXDIR) $(MODULEDIRS)
+.PHONY: res-pak verify-res-pak
+
+res-pak:
+	@$(PYTHON) tools/nyx_res_pak.py build --resources res/nyx_pak --output output/res.pak --overwrite
+
+verify-res-pak:
+	@$(PYTHON) tools/nyx_res_pak.py verify --input output/res.pak --resources res/nyx_pak
 
 all: $(TARGET).bin $(LDRDIR)
 	@printf ICTC49 >> $(OUTPUTDIR)/$(TARGET).bin
@@ -142,6 +161,15 @@ $(TARGET).bin: $(BUILDTDIR)/$(TARGET).elf
 	@$(OBJCOPY) -S -O binary $< $(OUTPUTDIR)/$@
 	@echo --------------------------------------
 
+$(TOOLSBMP_BIN): $(TOOLSBMP)/bmp2rle.c $(TOOLSBMP)/Makefile
+	@$(MAKE) --no-print-directory -C $(TOOLSBMP) all
+
+$(BOOTLOGO_HDR): $(BOOTLOGO_SRC) $(TOOLSBMP_BIN) | $(BUILDTDIR)
+	@$(TOOLSBMP_BIN) $< > $@.tmp
+	@mv $@.tmp $@
+
+$(BUILDTDIR)/logos.o: $(BOOTLOGO_HDR)
+
 $(BUILDTDIR)/$(TARGET).elf: $(OBJS) $(TRACK_LDFLAGS)
 	@echo -ne "\r[100%] Linking $(TARGET).elf\033[K"
 	@$(CC) $(LDFLAGS) -T $(SOURCEDIR)/link.ld $(OBJS) -o $@
@@ -149,7 +177,7 @@ $(BUILDTDIR)/$(TARGET).elf: $(OBJS) $(TRACK_LDFLAGS)
 
 $(BUILDTDIR)/%.o: %.c $(TRACK_CFLAGS) | $(BUILDTDIR)
 	@$(IPLECHO) Building $@
-	@$(CC) $(CFLAGS) $(BDKINC) -MMD -MP -c $< -o $@
+	@$(CC) $(CFLAGS) $(BDKINC) -I./$(BUILDTDIR) -MMD -MP -c $< -o $@
 
 $(BUILDTDIR)/%.o: %.S $(TRACK_CFLAGS) | $(BUILDTDIR)
 	@$(IPLECHO) Building $@

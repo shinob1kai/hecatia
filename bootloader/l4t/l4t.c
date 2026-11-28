@@ -327,6 +327,8 @@ static void _l4t_crit_error(const char *text, bool needs_update)
 
 char *sd_path;
 u32 sd_path_len;
+static bool l4t_autoboot_failsafe;
+
 static int _l4t_sd_load(u32 idx)
 {
 	FIL fp;
@@ -829,6 +831,9 @@ static int _l4t_sc7_exit_config(bool t210b01)
 			gfx_con.mute = false;
 			gfx_wputs("\nFailed to match warmboot with fuses!\nIf you continue, sleep wont work!");
 
+			if (l4t_autoboot_failsafe)
+				return 1;
+
 			gfx_puts("\nPress POWER to continue.\nPress VOL to go to the menu.\n");
 
 			if (!(btn_wait() & BTN_POWER))
@@ -937,8 +942,11 @@ static void _l4t_set_config(l4t_ctxt_t *ctxt, const ini_sec_t *ini_sec, int entr
 	strcpy(sd_path, ctxt->path);
 }
 
-void launch_l4t(const ini_sec_t *ini_sec, int entry_idx, int is_list, bool t210b01)
+void launch_l4t(const ini_sec_t *ini_sec, int entry_idx, int is_list,
+	bool t210b01, bool autoboot_failsafe)
 {
+	l4t_autoboot_failsafe = autoboot_failsafe;
+
 	l4t_ctxt_t *ctxt = (l4t_ctxt_t *)TZ_PARAM_BASE;
 	memset(ctxt, 0, TZ_PARAM_SIZE);
 

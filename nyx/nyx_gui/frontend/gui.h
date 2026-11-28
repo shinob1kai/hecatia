@@ -59,6 +59,8 @@ extern lv_obj_t *close_btn;
 extern lv_img_dsc_t *icon_switch;
 extern lv_img_dsc_t *icon_payload;
 extern lv_img_dsc_t *icon_lakka;
+extern bool icon_switch_custom;
+extern bool icon_payload_custom;
 
 extern lv_img_dsc_t *hekate_bg;
 
@@ -72,6 +74,7 @@ extern char *text_color;
 
 extern gui_status_bar_ctx status_bar;
 
+void nyx_launch_boot_entry(u8 boot_index, bool more_configs);
 void reload_nyx(lv_obj_t *obj, bool force);
 lv_img_dsc_t *bmp_to_lvimg_obj(const char *path);
 bool nyx_emmc_check_battery_enough();

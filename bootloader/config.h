@@ -38,6 +38,7 @@ typedef struct _hekate_config
 	bool devmode;
 	bool emummc_force_disable;
 	bool rcm_patched;
+	bool autoboot_failsafe;
 	u32  errors;
 	hos_eks_mbr_t *eks;
 } hekate_config;

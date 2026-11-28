@@ -217,6 +217,101 @@ out:
 	}
 }
 
+#define HECATIA_LATEST_PATH     "bootloader/hecatia_latest.ini"
+#define HECATIA_LATEST_TMP_PATH "bootloader/hecatia_latest.ini.tmp"
+#define HECATIA_LATEST_BAK_PATH "bootloader/hecatia_latest.ini.bak"
+
+static bool _save_latest_boot_entry(const ini_sec_t *cfg_sec, u8 boot_index,
+	bool more_configs)
+{
+	if (!cfg_sec || !boot_index || !cfg_sec->name)
+		return false;
+
+	FIL fp;
+	char index[8];
+	bool success = false;
+
+	f_unlink(HECATIA_LATEST_TMP_PATH);
+	if (f_open(&fp, HECATIA_LATEST_TMP_PATH,
+		FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	{
+		return false;
+	}
+
+	itoa(boot_index, index, 10);
+	bool write_failed =
+		f_puts("[latest_boot]\nsource=", &fp) < 0 ||
+		f_puts(more_configs ? "more" : "main", &fp) < 0 ||
+		f_puts("\nindex=", &fp) < 0 ||
+		f_puts(index, &fp) < 0 ||
+		f_puts("\nname=", &fp) < 0 ||
+		f_puts(cfg_sec->name, &fp) < 0 ||
+		f_puts("\n", &fp) < 0 ||
+		f_sync(&fp) != FR_OK;
+
+	if (write_failed)
+	{
+		f_close(&fp);
+		f_unlink(HECATIA_LATEST_TMP_PATH);
+		return false;
+	}
+
+	if (f_close(&fp) != FR_OK)
+		return false;
+
+	bool had_original = !f_stat(HECATIA_LATEST_PATH, NULL);
+	f_unlink(HECATIA_LATEST_BAK_PATH);
+	if (had_original &&
+		f_rename(HECATIA_LATEST_PATH, HECATIA_LATEST_BAK_PATH))
+	{
+		f_unlink(HECATIA_LATEST_TMP_PATH);
+		return false;
+	}
+
+	if (f_rename(HECATIA_LATEST_TMP_PATH, HECATIA_LATEST_PATH))
+	{
+		if (had_original)
+			f_rename(HECATIA_LATEST_BAK_PATH, HECATIA_LATEST_PATH);
+		f_unlink(HECATIA_LATEST_TMP_PATH);
+		return false;
+	}
+
+	if (had_original)
+		f_unlink(HECATIA_LATEST_BAK_PATH);
+	success = true;
+
+	return success;
+}
+
+static u8 _get_boot_entry_index(const link_t *sections,
+	const ini_sec_t *selected)
+{
+	u8 boot_index = 0;
+
+	LIST_FOREACH_ENTRY(ini_sec_t, ini_sec, sections, link)
+	{
+		if (ini_sec->type != INI_CHOICE ||
+			!strcmp(ini_sec->name, "config"))
+		{
+			continue;
+		}
+
+		boot_index++;
+		if (ini_sec == selected)
+			return boot_index;
+	}
+
+	return 0;
+}
+
+static void _remember_latest_boot(const link_t *sections,
+	const ini_sec_t *cfg_sec, bool more_configs)
+{
+	u8 boot_index = _get_boot_entry_index(sections, cfg_sec);
+	if (!_save_latest_boot_entry(cfg_sec, boot_index, more_configs))
+		WPRINTF("Failed to save Hecatia Latest Boot.\n");
+}
+
 static void _launch_payloads()
 {
 	u8 max_entries = 61;
@@ -360,6 +455,8 @@ static void _launch_ini_list()
 
 		if (cfg_sec && !special_path)
 		{
+			emummc_load_cfg();
+
 			LIST_FOREACH_ENTRY(ini_kv_t, kv, &cfg_sec->kvs, link)
 			{
 				if (!strcmp("emummc_force_disable", kv->key))
@@ -389,6 +486,8 @@ parse_failed:
 	if (!cfg_sec)
 		goto out;
 
+	_remember_latest_boot(&ini_list_sections, cfg_sec, true);
+
 	if (special_path)
 	{
 		// Try to launch Payload or L4T.
@@ -405,7 +504,7 @@ parse_failed:
 					break;
 				}
 			}
-			launch_l4t(cfg_sec, entry_idx, 1, h_cfg.t210b01);
+			launch_l4t(cfg_sec, entry_idx, 1, h_cfg.t210b01, false);
 		}
 	}
 	else
@@ -416,7 +515,7 @@ wrong_emupath:
 		if (emummc_path)
 		{
 			sd_mount();
-			emummc_load_cfg(); // Reload emuMMC config in case of emupath.
+			emummc_load_cfg(); 			// Reload emuMMC config in case of emupath.
 		}
 	}
 
@@ -442,9 +541,6 @@ static void _launch_config()
 
 	if (sd_mount())
 		goto parse_failed;
-
-	// Load emuMMC configuration.
-	emummc_load_cfg();
 
 	// Parse main configuration.
 	ini_parse(&ini_sections, "bootloader/hekate_ipl.ini", false);
@@ -505,6 +601,8 @@ static void _launch_config()
 
 	if (cfg_sec && !special_path)
 	{
+		emummc_load_cfg();
+
 		LIST_FOREACH_ENTRY(ini_kv_t, kv, &cfg_sec->kvs, link)
 		{
 			if (!strcmp("emummc_force_disable", kv->key))
@@ -534,6 +632,8 @@ parse_failed:
 		goto out;
 	}
 
+	_remember_latest_boot(&ini_sections, cfg_sec, false);
+
 	if (special_path)
 	{
 		// Try to launch Payload or L4T.
@@ -550,7 +650,7 @@ parse_failed:
 					break;
 				}
 			}
-			launch_l4t(cfg_sec, entry_idx, 0, h_cfg.t210b01);
+			launch_l4t(cfg_sec, entry_idx, 0, h_cfg.t210b01, false);
 		}
 	}
 	else
@@ -585,7 +685,7 @@ static void _nyx_load_run()
 
 	sd_end();
 
-	render_static_bootlogo();
+	free(render_static_bootlogo());
 	display_backlight_brightness(h_cfg.backlight, 1000);
 
 	// Check if Nyx version is old.
@@ -737,10 +837,16 @@ static void _auto_launch()
 	char *emummc_path         = NULL;
 	char *bootlogoCustomEntry = NULL;
 	bool  config_entry_found  = false;
+	bool  boot_from_more      = false;
+	bool  external_autoboot   =
+		(b_cfg.boot_cfg & BOOT_CFG_AUTOBOOT_EN) && b_cfg.autoboot;
 
 	bool boot_from_id = (b_cfg.boot_cfg & BOOT_CFG_FROM_ID) && (b_cfg.boot_cfg & BOOT_CFG_AUTOBOOT_EN);
 	if (boot_from_id)
+	{
+		external_autoboot = true;
 		b_cfg.id[7] = 0;
+	}
 
 	if (!(b_cfg.boot_cfg & BOOT_CFG_FROM_LAUNCH))
 		gfx_con.mute = true;
@@ -748,12 +854,17 @@ static void _auto_launch()
 	LIST_INIT(ini_sections);
 	LIST_INIT(ini_list_sections);
 
-	// Load emuMMC configuration.
-	emummc_load_cfg();
-
 	// Parse hekate main configuration.
 	if (ini_parse(&ini_sections, "bootloader/hekate_ipl.ini", false))
+	{
+		FILINFO fno;
+		if (!f_stat("bootloader/hekate_ipl.ini", &fno) ||
+			external_autoboot)
+		{
+			h_cfg.errors |= ERR_AUTOBOOT_ENTRY;
+		}
 		goto out; // Can't load hekate_ipl.ini.
+	}
 
 	// Load configuration.
 	LIST_FOREACH_ENTRY(ini_sec_t, ini_sec, &ini_sections, link)
@@ -793,6 +904,7 @@ static void _auto_launch()
 					h_cfg.autoboot      = b_cfg.autoboot;
 					h_cfg.autoboot_list = b_cfg.autoboot_list;
 				}
+				external_autoboot |= h_cfg.autoboot != 0;
 
 				// Apply bootloader protection against corruption.
 				_bootloader_corruption_protect();
@@ -840,7 +952,11 @@ static void _auto_launch()
 		bootlogoCustomEntry = NULL;
 
 		if (ini_parse(&ini_list_sections, "bootloader/ini", true))
+		{
+			if (external_autoboot)
+				h_cfg.errors |= ERR_AUTOBOOT_ENTRY;
 			goto skip_list;
+		}
 
 		LIST_FOREACH_ENTRY(ini_sec_t, ini_sec_list, &ini_list_sections, link)
 		{
@@ -869,17 +985,54 @@ static void _auto_launch()
 				}
 			}
 			if (cfg_sec)
+			{
+				boot_from_more = true;
 				break;
+			}
 			boot_entry_id++;
 		}
 	}
 
 skip_list:
 	if (!cfg_sec)
+	{
+		if (external_autoboot)
+			h_cfg.errors |= ERR_AUTOBOOT_ENTRY;
 		goto out; // No configurations or auto boot is disabled.
+	}
+
+	h_cfg.autoboot_failsafe = external_autoboot;
 
 	// Check if entry is payload or l4t special case.
 	char *special_path = ini_check_special_section(cfg_sec);
+	if (!special_path)
+		emummc_load_cfg();
+
+	if (special_path && special_path != (char *)-1 &&
+		f_stat(special_path, NULL))
+	{
+		h_cfg.errors |= ERR_AUTOBOOT_LAUNCH;
+		gfx_con.mute = false;
+		EPRINTFARGS("Payload is missing!\n(%s)", special_path);
+		goto out;
+	}
+
+	if (!special_path)
+	{
+		bool emummc_path_valid = true;
+		if (b_cfg.boot_cfg & BOOT_CFG_TO_EMUMMC)
+			emummc_path_valid = emummc_set_path(b_cfg.emummc_path);
+		else if (emummc_path)
+			emummc_path_valid = emummc_set_path(emummc_path);
+
+		if (!emummc_path_valid)
+		{
+			h_cfg.errors |= ERR_AUTOBOOT_EMUMMC;
+			gfx_con.mute = false;
+			EPRINTF("emuMMC path is wrong!");
+			goto out;
+		}
+	}
 
 	if ((!(b_cfg.boot_cfg & BOOT_CFG_FROM_LAUNCH) && boot_wait) || // Conditional for HOS/Payload.
 		(special_path && special_path == (char *)-1))              // Always show for L4T.
@@ -913,15 +1066,25 @@ skip_list:
 			if (bitmap[0] == 'B' &&
 				bitmap[1] == 'M' &&
 				bitmap[28] == 32 && // Only 32 bit BMPs allowed.
+				bitmap[30] == 0 &&
+				bitmap[31] == 0 &&
+				bitmap[32] == 0 &&
+				bitmap[33] == 0 &&
+				bmpData.size_x > 0 &&
+				bmpData.size_y > 0 &&
 				bmpData.size_x <= 720 &&
 				bmpData.size_y <= 1280)
 			{
-				if (bmpData.size <= fsize && ((bmpData.size - bmpData.offset) < SZ_4M))
+				u32 pixel_bytes = bmpData.size_x * bmpData.size_y * 4;
+				if (bmpData.offset <= bmpData.size &&
+					bmpData.size <= fsize &&
+					pixel_bytes <= bmpData.size - bmpData.offset &&
+					(bmpData.size - bmpData.offset) < SZ_4M)
 				{
-					// Avoid unaligned access from BM 2-byte MAGIC and remove header.
-					logo_buf = (u8 *)malloc(SZ_4M);
-					memcpy(logo_buf, bitmap + bmpData.offset, bmpData.size - bmpData.offset);
-					free(bitmap);
+					// Move pixels to the malloc-aligned buffer start.
+					memmove(bitmap, bitmap + bmpData.offset, pixel_bytes);
+					logo_buf = bitmap;
+					bitmap = NULL;
 					// Center logo if res < 720x1280.
 					bmpData.pos_x = (720  - bmpData.size_x) >> 1;
 					bmpData.pos_y = (1280 - bmpData.size_y) >> 1;
@@ -932,7 +1095,7 @@ skip_list:
 					bootlogoFound = true;
 				}
 			}
-			else
+			if (bitmap)
 				free(bitmap);
 		}
 
@@ -964,36 +1127,30 @@ skip_list:
 	else if (btn_read_vol() == BTN_VOL_DOWN) // 0s bootwait VOL- check.
 		goto out;
 
+	if (!_save_latest_boot_entry(cfg_sec, (u8)boot_entry_id, boot_from_more))
+		WPRINTF("Failed to save Hecatia Latest Boot.\n");
+
 	if (special_path)
 	{
 		// Try to launch Payload or L4T.
 		if (special_path != (char *)-1)
 			_launch_payload(special_path, false, false);
 		else
-			launch_l4t(cfg_sec, h_cfg.autoboot, h_cfg.autoboot_list, h_cfg.t210b01);
+			launch_l4t(cfg_sec, h_cfg.autoboot, h_cfg.autoboot_list,
+				h_cfg.t210b01, h_cfg.autoboot_failsafe);
 		goto error;
 	}
 	else
 	{
-		if (b_cfg.boot_cfg & BOOT_CFG_TO_EMUMMC)
-			emummc_set_path(b_cfg.emummc_path);
-		else if (emummc_path && !emummc_set_path(emummc_path))
-		{
-			gfx_con.mute = false;
-			EPRINTF("emupath is wrong!");
-			goto wrong_emupath;
-		}
-
 		hos_launch(cfg_sec);
 
-wrong_emupath:
-		if (emummc_path || b_cfg.boot_cfg & BOOT_CFG_TO_EMUMMC)
+error:
+		if (h_cfg.autoboot_failsafe)
 		{
-			sd_mount();
-			emummc_load_cfg(); // Reload emuMMC config in case of emupath.
+			h_cfg.errors |= ERR_AUTOBOOT_LAUNCH;
+			goto out;
 		}
 
-error:
 		gfx_con.mute = false;
 		gfx_printf("\nPress any key...\n");
 		display_backlight_brightness(h_cfg.backlight, 1000);
@@ -1003,6 +1160,13 @@ error:
 
 out:
 	gfx_con.mute = false;
+	h_cfg.autoboot_failsafe = false;
+
+	if (emummc_path || b_cfg.boot_cfg & BOOT_CFG_TO_EMUMMC)
+	{
+		sd_mount();
+		emummc_load_cfg();
+	}
 
 	// Clear boot reasons from binary.
 	if (b_cfg.boot_cfg & (BOOT_CFG_FROM_ID | BOOT_CFG_TO_EMUMMC))
@@ -1328,7 +1492,7 @@ static void _ipl_reload()
 static void _about()
 {
 	static const char credits[] =
-		"\nhekate   (c) 2018,      naehrwert, st4rk\n\n"
+		"\nHecatia   (c) 2018,      naehrwert, st4rk\n\n"
 		"         (c) 2018-2026, CTCaer\n\n"
 		" ___________________________________________\n\n"
 		"Thanks to: %kderrek, nedwill, plutoo,\n"
@@ -1426,7 +1590,11 @@ ment_t ment_top[] = {
 	MDEF_END()
 };
 
-menu_t menu_top = { ment_top, "hekate v6.5.5", 0, 0 };
+#define HECATIA_STR_HELPER(value) #value
+#define HECATIA_STR(value) HECATIA_STR_HELPER(value)
+menu_t menu_top = { ment_top,
+	"Hecatia v" HECATIA_STR(HECATIA_VER_MJ) "." HECATIA_STR(HECATIA_VER_MN) "." HECATIA_STR(HECATIA_VER_HF),
+	0, 0 };
 
 extern void pivot_stack(u32 stack_top);
 

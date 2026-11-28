@@ -19,6 +19,7 @@
 #ifndef _L4T_H_
 #define _L4T_H_
 
-void launch_l4t(const ini_sec_t *ini_sec, int entry_idx, int is_list, bool t210b01);
+void launch_l4t(const ini_sec_t *ini_sec, int entry_idx, int is_list,
+	bool t210b01, bool autoboot_failsafe);
 
 #endif

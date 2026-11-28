@@ -19,6 +19,7 @@
 #include <bdk.h>
 
 #include "gui.h"
+#include "gui_hecatia.h"
 #include "gui_emummc_tools.h"
 #include "gui_tools.h"
 #include "gui_info.h"
@@ -49,6 +50,8 @@ lv_obj_t *close_btn;
 lv_img_dsc_t *icon_switch;
 lv_img_dsc_t *icon_payload;
 lv_img_dsc_t *icon_lakka;
+bool icon_switch_custom;
+bool icon_payload_custom;
 
 lv_img_dsc_t *hekate_bg;
 
@@ -841,6 +844,50 @@ static void _nyx_sd_card_issues_warning(void *param)
 	lv_obj_set_top(mbox, true);
 }
 
+static void _show_autoboot_failsafe_warning(void *param)
+{
+	(void)param;
+
+	const u32 autoboot_errors =
+		ERR_AUTOBOOT_ENTRY |
+		ERR_AUTOBOOT_EMUMMC |
+		ERR_AUTOBOOT_LAUNCH;
+	u32 errors = nyx_str->info.errors & autoboot_errors;
+	if (!errors)
+		return;
+
+	lv_obj_t *dark_bg = lv_obj_create(lv_scr_act(), NULL);
+	lv_obj_set_style(dark_bg, &mbox_darken);
+	lv_obj_set_size(dark_bg, LV_HOR_RES, LV_VER_RES);
+
+	static const char *mbox_btn_map[] = { "\251", "\222OK", "\251", "" };
+	lv_obj_t *mbox = lv_mbox_create(dark_bg, NULL);
+	lv_mbox_set_recolor_text(mbox, true);
+
+	char text[768];
+	strcpy(text,
+		"#FF8000 Hecatia Autoboot Failsafe#\n\n"
+		"Autoboot was stopped safely and Hecatia opened instead.\n\n");
+	if (errors & ERR_AUTOBOOT_ENTRY)
+		strcat(text,
+			"#FFDD00 - The configured entry or boot INI is unavailable.#\n");
+	if (errors & ERR_AUTOBOOT_EMUMMC)
+		strcat(text,
+			"#FFDD00 - The selected emuMMC path could not be loaded.#\n");
+	if (errors & ERR_AUTOBOOT_LAUNCH)
+		strcat(text,
+			"#FFDD00 - The boot target failed or has missing files.#\n");
+	strcat(text, "\nCheck the target in #96FF00 Launch# and try again.");
+
+	lv_mbox_set_text(mbox, text);
+	lv_mbox_add_btns(mbox, mbox_btn_map, nyx_mbox_action);
+	lv_obj_set_width(mbox, LV_HOR_RES * 6 / 9);
+	lv_obj_align(mbox, NULL, LV_ALIGN_CENTER, 0, 0);
+	lv_obj_set_top(mbox, true);
+
+	nyx_str->info.errors &= ~autoboot_errors;
+}
+
 void nyx_window_toggle_buttons(lv_obj_t *win, bool disable)
 {
 	lv_win_ext_t * ext = lv_obj_get_ext_attr(win);
@@ -915,6 +962,11 @@ static void _launch_hos(u8 autoboot, u8 autoboot_list)
 	hw_deinit(false);
 
 	(*main_ptr)();
+}
+
+void nyx_launch_boot_entry(u8 boot_index, bool more_configs)
+{
+	_launch_hos(boot_index, more_configs);
 }
 
 void reload_nyx(lv_obj_t *obj, bool force)
@@ -1131,8 +1183,8 @@ static lv_res_t _create_mbox_reload(lv_obj_t *btn)
 	lv_mbox_set_recolor_text(mbox, true);
 	lv_obj_set_width(mbox, LV_HOR_RES * 4 / 10);
 
-	lv_mbox_set_text(mbox, "#FF8000 Do you really want#\n#FF8000 to reload hekate & Nyx?#\n\n"
-		"This also checks\n#96FF00 bootloader/update.bin#\nfor hekate updates");
+	lv_mbox_set_text(mbox, "#FF8000 Do you really want#\n#FF8000 to reload Hecatia & Nyx?#\n\n"
+		"This also checks\n#96FF00 bootloader/update.bin#\nfor Hecatia updates");
 
 	lv_mbox_add_btns(mbox, mbox_btn_map, reload_action);
 
@@ -1292,7 +1344,7 @@ static void _create_tab_about(lv_theme_t * th, lv_obj_t * parent)
 	lv_label_set_style(lbl_credits, &monospace_text);
 	lv_label_set_recolor(lbl_credits, true);
 	lv_label_set_static_text(lbl_credits,
-		"#C7EA46 hekate# (c) 2018,      #C7EA46 naehrwert#, #C7EA46 st4rk#\n"
+		"#E04839 Hecatia# (c) 2018,      #C7EA46 naehrwert#, #C7EA46 st4rk#\n"
 		"       (c) 2018-2026, #C7EA46 CTCaer#\n"
 		"\n"
 		"#C7EA46 Nyx#    (c) 2019-2026, #C7EA46 CTCaer#\n"
@@ -1694,7 +1746,7 @@ static lv_res_t _create_window_home_launch(lv_obj_t *btn)
 	}
 
 	if (!btn)
-		win = create_window_launch(SYMBOL_GPS" hekate - Launch");
+		win = create_window_launch(SYMBOL_GPS" Hecatia - Launch");
 	else if (!more_cfg)
 		win = create_window_launch(SYMBOL_GPS" Launch");
 	else
@@ -1762,10 +1814,6 @@ static lv_res_t _create_window_home_launch(lv_obj_t *btn)
 
 	if (sd_mount())
 		goto failed_sd_mount;
-
-	// Check if we use custom system icons.
-	bool icon_sw_custom = !f_stat("bootloader/res/icon_switch_custom.bmp", NULL);
-	bool icon_pl_custom = !f_stat("bootloader/res/icon_payload_custom.bmp", NULL);
 
 	// Choose what to parse.
 	bool ini_parse_success = false;
@@ -1843,7 +1891,7 @@ ini_parsing:
 			{
 				bmp = icon_payload;
 
-				if (!icon_pl_custom)
+				if (!icon_payload_custom)
 					img_colorize = true;
 			}
 		}
@@ -1877,7 +1925,7 @@ ini_parsing:
 		{
 			bmp = icon_switch;
 
-			if (!icon_sw_custom)
+			if (!icon_switch_custom)
 				img_colorize = true;
 		}
 
@@ -2010,7 +2058,7 @@ static void _create_tab_home(lv_theme_t *th, lv_obj_t *parent)
 	// Set brand label.
 	lv_obj_t *label_brand = lv_label_create(parent, NULL);
 	lv_label_set_recolor(label_brand, true);
-	s_printf(btn_colored_text, "%s%s", text_color, " hekate#");
+	s_printf(btn_colored_text, "%s%s", text_color, " Hecatia#");
 	lv_label_set_text(label_brand, btn_colored_text);
 	lv_obj_set_pos(label_brand, 50, 48);
 
@@ -2115,6 +2163,28 @@ static void _create_tab_home(lv_theme_t *th, lv_obj_t *parent)
 	lv_label_set_text(label_btn2, btn_colored_text);
 	lv_obj_align(label_btn2, NULL, LV_ALIGN_IN_TOP_MID, 0, 174);
 
+	lv_obj_t *btn_latest_boot = lv_btn_create(parent, NULL);
+	_create_text_button(th, NULL, btn_latest_boot,
+		SYMBOL_REBOOT" Latest Boot", create_window_latest_boot);
+	lv_obj_set_width(btn_latest_boot, 256);
+	lv_obj_set_pos(btn_latest_boot, 330, 448);
+
+	lv_obj_t *lbl_latest_boot = lv_label_create(parent, NULL);
+	lv_label_set_style(lbl_latest_boot, th->label.prim);
+	lv_label_set_recolor(lbl_latest_boot, true);
+	lv_obj_set_size(lbl_latest_boot, lv_obj_get_width(btn_latest_boot), 30);
+	lv_label_set_long_mode(lbl_latest_boot, LV_LABEL_LONG_ROLL);
+	char latest_boot_summary[192];
+	if (hecatia_get_latest_boot_summary(
+		latest_boot_summary, sizeof(latest_boot_summary)))
+	{
+		lv_label_set_text(lbl_latest_boot, latest_boot_summary);
+	}
+	else
+		lv_label_set_static_text(lbl_latest_boot, "No previous boot available");
+	lv_obj_align(lbl_latest_boot, btn_latest_boot,
+		LV_ALIGN_OUT_BOTTOM_MID, 0, 4);
+
 	// Create bottom right power buttons.
 	lv_obj_t *btn_reboot = lv_btn_create(parent, NULL);
 	lv_obj_t *btn_power_off = lv_btn_create(parent, NULL);
@@ -2142,9 +2212,9 @@ static lv_res_t _save_options_action(lv_obj_t *btn)
 		res = create_config_entry();
 
 	if (!res)
-		lv_mbox_set_text(mbox, "#FF8000 hekate Configuration#\n\n#96FF00 The configuration was saved to sd card!#");
+		lv_mbox_set_text(mbox, "#FF8000 Hecatia Configuration#\n\n#96FF00 The configuration was saved to sd card!#");
 	else
-		lv_mbox_set_text(mbox, "#FF8000 hekate Configuration#\n\n#FFDD00 Failed to save the configuration#\n#FFDD00 to sd card!#");
+		lv_mbox_set_text(mbox, "#FF8000 Hecatia Configuration#\n\n#FFDD00 Failed to save the configuration#\n#FFDD00 to sd card!#");
 	lv_mbox_add_btns(mbox, mbox_btn_map, NULL);
 	lv_obj_set_top(mbox, true);
 
@@ -2409,10 +2479,15 @@ static void _nyx_main_menu(lv_theme_t * th)
 
 	// Add all tabs content.
 	char version[32];
-	char rel = (nyx_str->version >> 24) & 0xFF;
-	s_printf(version, "hekate %s%d.%d.%d%c%c",
-			 rel ? "v" : "", nyx_str->version & 0xFF, (nyx_str->version >> 8) & 0xFF, (nyx_str->version >> 16) & 0xFF, rel > 'a' ? rel : 0,
-			 (nyx_str->info_ex.rsvd_flags & RSVD_FLAG_DRAM_8GB) ? '*' : 0);
+	char hecatia_rel[2] = { 0 };
+	char dram_marker[2] = { 0 };
+	if (HECATIA_VER_RL > 'a')
+		hecatia_rel[0] = HECATIA_VER_RL;
+	if (nyx_str->info_ex.rsvd_flags & RSVD_FLAG_DRAM_8GB)
+		dram_marker[0] = '*';
+	s_printf(version, "Hecatia %d.%d.%d%s%s",
+		HECATIA_VER_MJ, HECATIA_VER_MN, HECATIA_VER_HF,
+		hecatia_rel, dram_marker);
 	lv_obj_t *tab_about = lv_tabview_add_tab(tv, version);
 
 	lv_obj_t *tab_home = lv_tabview_add_tab(tv, SYMBOL_HOME" Home");
@@ -2538,6 +2613,13 @@ void nyx_load_and_run()
 
 	// Create main menu
 	_nyx_main_menu(th);
+
+	const u32 autoboot_errors =
+		ERR_AUTOBOOT_ENTRY |
+		ERR_AUTOBOOT_EMUMMC |
+		ERR_AUTOBOOT_LAUNCH;
+	if (nyx_str->info.errors & autoboot_errors)
+		_show_autoboot_failsafe_warning(NULL);
 
 	jc_drv_ctx.cursor = lv_img_create(lv_scr_act(), NULL);
 	lv_img_set_src(jc_drv_ctx.cursor, &touch_cursor);

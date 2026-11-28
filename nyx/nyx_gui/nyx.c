@@ -169,8 +169,16 @@ static void _load_saved_configuration()
 
 	if (ini_parse(&ini_sections, "bootloader/hekate_ipl.ini", false))
 	{
-		create_config_entry();
-		goto skip_main_cfg_parse;
+		ini_free(&ini_sections);
+		LIST_INIT(ini_sections);
+
+		if (restore_config_entry_from_backup() ||
+			ini_parse(&ini_sections, "bootloader/hekate_ipl.ini", false))
+		{
+			ini_free(&ini_sections);
+			create_config_entry();
+			goto skip_main_cfg_parse;
+		}
 	}
 
 	// Load hekate configuration.
@@ -213,7 +221,17 @@ static void _load_saved_configuration()
 
 skip_main_cfg_parse:
 	if (ini_parse(&ini_nyx_sections, "bootloader/nyx.ini", false))
-		return;
+	{
+		ini_free(&ini_nyx_sections);
+		LIST_INIT(ini_nyx_sections);
+
+		if (restore_nyx_config_entry_from_backup() ||
+			ini_parse(&ini_nyx_sections, "bootloader/nyx.ini", false))
+		{
+			ini_free(&ini_nyx_sections);
+			return;
+		}
+	}
 
 	// Load Nyx configuration.
 	LIST_FOREACH_ENTRY(ini_sec_t, ini_sec, &ini_nyx_sections, link)
@@ -288,16 +306,16 @@ static int nyx_load_resources()
 
 static void nyx_load_bg_icons()
 {
-	// If no custom switch icon exists, load normal.
-	if (!f_stat("bootloader/res/icon_switch_custom.bmp", NULL))
-		icon_switch = bmp_to_lvimg_obj("bootloader/res/icon_switch_custom.bmp");
-	else
+	icon_switch = bmp_to_lvimg_obj(
+		"bootloader/res/icon_switch_custom.bmp");
+	icon_switch_custom = icon_switch != NULL;
+	if (!icon_switch)
 		icon_switch = bmp_to_lvimg_obj("bootloader/res/icon_switch.bmp");
 
-	// If no custom payload icon exists, load normal.
-	if (!f_stat("bootloader/res/icon_payload_custom.bmp", NULL))
-		icon_payload = bmp_to_lvimg_obj("bootloader/res/icon_payload_custom.bmp");
-	else
+	icon_payload = bmp_to_lvimg_obj(
+		"bootloader/res/icon_payload_custom.bmp");
+	icon_payload_custom = icon_payload != NULL;
+	if (!icon_payload)
 		icon_payload = bmp_to_lvimg_obj("bootloader/res/icon_payload.bmp");
 
 	// Load background resource if any.

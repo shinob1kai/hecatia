@@ -1,4 +1,4 @@
-# hekate - Nyx
+# Hecatia - Nyx
 
 ![Image of Hekate](https://user-images.githubusercontent.com/3665130/60391760-bc1e8c00-9afe-11e9-8b7a-b065873081b2.png)
 
@@ -22,6 +22,10 @@ Custom Graphical Nintendo Switch bootloader, firmware patcher, tools, and many m
 
 - **Fully Configurable and Graphical** with Touchscreen and Joycon input support
 - **Launcher Style, Background and Color Themes**
+- **Hecatia Latest Boot** to repeat the last entered main or More Configs boot entry
+- **Autoboot Failsafe** returns immediately to Nyx when the selected entry, emuMMC path or boot files fail
+- **Optimized boot startup** with lazy emuMMC configuration loading, reusable INI buffers, in-place bootlogo preparation and cached Latest Boot resolution
+- **SD-Root Package Builder** via `package_hecatia.py`
 - **HOS (Switch OS) Bootloader** -- For CFW Sys/Emu, OFW Sys and Stock Sys
 - **Android & Linux Bootloader**
 - **Payload Launcher**
@@ -37,14 +41,50 @@ Custom Graphical Nintendo Switch bootloader, firmware patcher, tools, and many m
 
 ## Bootloader folders and files
 
+To create a ready-to-copy SD package after building Hecatia:
+
+```powershell
+python package_hecatia.py --source-sd E:\
+```
+
+The package is created at `dist/Hecatia-SD`. Copy its contents directly into
+the root of the Switch SD card. A `res.pak` can also be supplied explicitly:
+
+```powershell
+python package_hecatia.py --res-pak "C:\path\to\res.pak"
+```
+
+To make `res.pak` reproducible, extract an existing valid package once:
+
+```powershell
+python tools/nyx_res_pak.py extract --input E:\bootloader\sys\res.pak
+```
+
+After that it can be rebuilt and verified without an SD card:
+
+```powershell
+make res-pak
+make verify-res-pak
+```
+
+The package builder automatically uses `output/res.pak` built from
+`res/nyx_pak/manifest.json`.
+
+Use `--overwrite` to rebuild an existing package and `--zip` to additionally
+create `dist/Hecatia-SD.zip`. Personal `hekate_ipl.ini` and `nyx.ini` files are
+not copied unless a boot configuration is explicitly supplied with `--config`.
+
 | Folder/File              | Description                                                           |
 | ------------------------ | --------------------------------------------------------------------- |
 | bootloader               | Main folder.                                                          |
-|  \|__ bootlogo.bmp       | It is used if no `logopath` key is found. User provided. Can be skipped. |
+|  \|__ bootlogo.bmp       | Hecatia fallback used if no `logopath` key is found. User-replaceable. Can be skipped. |
 |  \|__ hekate_ipl.ini     | Main bootloader configuration and boot entries in `Launch` menu.      |
+|  \|__ hekate_ipl.ini.bak | Last valid configuration backup; restored automatically after corruption. |
+|  \|__ nyx.ini.bak        | Last valid Nyx configuration backup.                                  |
+|  \|__ hecatia_latest.ini | Last actually entered boot entry reference, used by Latest Boot.     |
 |  \|__ nyx.ini            | Nyx GUI configuration                                                 |
 |  \|__ patches.ini        | Add external patches. Can be skipped. A template can be found [here](./res/patches_template.ini) |
-|  \|__ update.bin         | If newer, it is loaded at boot. Normally for modchips. Auto updated and created at first boot. |
+|  \|__ update.bin         | If newer, it is loaded at boot. Hecatia uses the `6.5.5h` fork marker, so older Hekate 6.5.5.x update payloads are replaced instead of chainloaded. |
 | bootloader/ini/          | For individual inis. `More configs` menu. Autoboot is supported.   |
 | bootloader/res/          | Nyx user resources. Icons and more.                                   |
 |  \|__ background.bmp     | Nyx - Custom background. User provided.                               |
@@ -188,7 +228,7 @@ Use `Nyx Settings` in Nyx to edit the following configuration:
 | Config option      | Description                                                |
 | ------------------ | ---------------------------------------------------------- |
 | themebg=2d2d2d     | Sets Nyx background color in HEX. 0x0B0B0B to 0xC7C7C7.    |
-| themecolor=167     | Sets Nyx color of text highlights.                         |
+| themecolor=5       | Sets Nyx color of text highlights. Default hue is based on the red in `bootlogo.bmp`. |
 | entries5col=0      | 1: Sets Launch entry columns from 4 to 5 per line. For a total of 10 entries. |
 | timeoffset=0       | Sets time offset in HEX. Must be in epoch format           |
 | timedst=1          | Enables automatic daylight saving hour adjustment          |

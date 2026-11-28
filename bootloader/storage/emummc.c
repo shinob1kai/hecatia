@@ -23,22 +23,26 @@
 #include "../config.h"
 #include <libs/fatfs/ff.h>
 
-emummc_cfg_t emu_cfg = { 0 };
+static char emummc_path[0x200];
+static char emummc_nintendo_path[0x200];
+static char emummc_file_path[0x200];
+
+emummc_cfg_t emu_cfg = {
+	.path = emummc_path,
+	.nintendo_path = emummc_nintendo_path,
+	.emummc_file_based_path = emummc_file_path
+};
 
 void emummc_load_cfg()
 {
 	emu_cfg.enabled = 0;
-	emu_cfg.path = NULL;
 	emu_cfg.sector = 0;
 	emu_cfg.id = 0;
 	emu_cfg.file_based_part_size = 0;
 	emu_cfg.active_part = 0;
 	emu_cfg.fs_ver = 0;
-	if (!emu_cfg.nintendo_path)
-		emu_cfg.nintendo_path = (char *)malloc(0x200);
-	if (!emu_cfg.emummc_file_based_path)
-		emu_cfg.emummc_file_based_path = (char *)malloc(0x200);
 
+	emu_cfg.path[0] = 0;
 	emu_cfg.nintendo_path[0] = 0;
 	emu_cfg.emummc_file_based_path[0] = 0;
 
@@ -60,21 +64,38 @@ void emummc_load_cfg()
 						emu_cfg.sector  = strtol(kv->val, NULL, 16);
 					else if (!strcmp("id",            kv->key))
 						emu_cfg.id      = strtol(kv->val, NULL, 16);
-					else if (!strcmp("path",          kv->key))
-						emu_cfg.path   = kv->val;
+					else if (!strcmp("path", kv->key))
+					{
+						if (strlen(kv->val) >= 0x200)
+							emu_cfg.enabled = 0;
+						else
+							strcpy(emu_cfg.path, kv->val);
+					}
 					else if (!strcmp("nintendo_path", kv->key))
-						strcpy(emu_cfg.nintendo_path, kv->val);
+					{
+						if (strlen(kv->val) >= 0x200)
+							emu_cfg.enabled = 0;
+						else
+							strcpy(emu_cfg.nintendo_path, kv->val);
+					}
 				}
 				break;
 			}
 		}
 	}
+
+	ini_free(&ini_sections);
 }
 
 bool emummc_set_path(char *path)
 {
 	FIL fp;
 	bool found = false;
+
+	if (strlen(path) + sizeof("/raw_based") > 0x200)
+	{
+		return false;
+	}
 
 	strcpy(emu_cfg.emummc_file_based_path, path);
 	strcat(emu_cfg.emummc_file_based_path, "/raw_based");
@@ -84,6 +105,7 @@ bool emummc_set_path(char *path)
 		if (!f_read(&fp, &emu_cfg.sector, 4, NULL))
 			if (emu_cfg.sector)
 				found = true;
+		f_close(&fp);
 	}
 	else
 	{
@@ -93,7 +115,7 @@ bool emummc_set_path(char *path)
 		if (!f_stat(emu_cfg.emummc_file_based_path, NULL))
 		{
 			emu_cfg.sector = 0;
-			emu_cfg.path = path;
+			strcpy(emu_cfg.path, path);
 
 			found = true;
 		}

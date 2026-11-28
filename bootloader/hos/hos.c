@@ -110,6 +110,8 @@ const u8 package2_keyseed[SE_KEY_128_SIZE] =
 static void _hos_crit_error(const char *text)
 {
 	gfx_con.mute = false;
+	if (h_cfg.autoboot_failsafe)
+		h_cfg.errors |= ERR_AUTOBOOT_LAUNCH;
 	gfx_printf("%k%s%k\n", TXT_CLR_ERROR, text, TXT_CLR_DEFAULT);
 }
 
@@ -883,7 +885,7 @@ void hos_launch(ini_sec_t *cfg)
 		gfx_puts("\nPress POWER to continue.\nPress VOL to go to the menu.\n");
 		display_backlight_brightness(h_cfg.backlight, 1000);
 
-		if (!(btn_wait() & BTN_POWER))
+		if (h_cfg.autoboot_failsafe || !(btn_wait() & BTN_POWER))
 			goto error;
 	}
 
@@ -1019,7 +1021,8 @@ void hos_launch(ini_sec_t *cfg)
 			display_backlight_brightness(h_cfg.backlight, 1000);
 		}
 
-		if (emu_patch_failed || !(btn_wait() & BTN_POWER))
+		if (emu_patch_failed || h_cfg.autoboot_failsafe ||
+			!(btn_wait() & BTN_POWER))
 			goto error; // MUST stop here, because if user requests 'nogc' but it's not applied, their GC controller gets updated!
 	}
 

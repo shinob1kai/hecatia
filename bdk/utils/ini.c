@@ -61,10 +61,16 @@ int ini_parse(link_t *dst, const char *ini_path, bool is_dir)
 	u32 pathlen = strlen(ini_path);
 	ini_sec_t *csec = NULL;
 
-	char *lbuf     = NULL;
 	dirlist_t *filelist = NULL;
 	char *filename = (char *)malloc(256);
+	char *lbuf = (char *)malloc(512);
 
+	if (!filename || !lbuf)
+	{
+		free(lbuf);
+		free(filename);
+		return 1;
+	}
 	strcpy(filename, ini_path);
 
 	// Get all ini filenames.
@@ -74,6 +80,7 @@ int ini_parse(link_t *dst, const char *ini_path, bool is_dir)
 		if (!filelist)
 		{
 			free(filename);
+			free(lbuf);
 			return 1;
 		}
 		strcpy(filename + pathlen, "/");
@@ -99,11 +106,9 @@ int ini_parse(link_t *dst, const char *ini_path, bool is_dir)
 		{
 			free(filelist);
 			free(filename);
-
+			free(lbuf);
 			return 1;
 		}
-
-		lbuf = malloc(512);
 
 		do
 		{
@@ -155,8 +160,6 @@ int ini_parse(link_t *dst, const char *ini_path, bool is_dir)
 			}
 		} while (!f_eof(&fp));
 
-		free(lbuf);
-
 		f_close(&fp);
 
 		if (csec)
@@ -169,6 +172,7 @@ int ini_parse(link_t *dst, const char *ini_path, bool is_dir)
 
 	free(filename);
 	free(filelist);
+	free(lbuf);
 
 	return 0;
 }
