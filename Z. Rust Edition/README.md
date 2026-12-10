@@ -1,15 +1,15 @@
-# Hecatia – Rust Edition (Grundgerüst)
+# Hecatia – Rust Edition (experimental scaffold)
 
-`no_std`-Rust-Projekt für den Tegra-X1-BPMP (ARMv4T, Thumb), IPL-Ladeadresse `0x40008000`.
+A `no_std` Rust project for the Tegra X1 BPMP (ARMv4T, Thumb), using the IPL load address `0x40008000`.
 
-Build (Nightly, `build-std`, da `thumbv4t-none-eabi` Tier 3 ist):
+Build with nightly Rust and `build-std`, as `thumbv4t-none-eabi` is a Tier 3 target:
 
     cargo build --release
 
-Das Projekt im Hauptverzeichnis ist nur ein Experiment: Es ist kein funktionsfähiger
-Bootloader und darf nicht als Switch-Payload verwendet werden. `src/ini.rs` ist
-ein vereinfachter Parser-Prototyp und kein kompatibler Port des Hekate-Parsers.
+The project in this directory is only an experiment: it is not a functional
+bootloader and must not be used as a Switch payload. `src/ini.rs` is a simplified
+parser prototype, not a compatible port of Hekate's parser.
 
-`hecatia-core` enthält die tatsächlich in Nyx eingebundenen Rust-Hilfsfunktionen.
-Das bestehende C-IPL und die C-Bootlogik bleiben erhalten. Die Rust-Integration
-und das experimentelle Grundgerüst sind nicht vollständig auf Hardware getestet.
+`hecatia-core` contains the Rust helper functions integrated into Nyx.
+The existing C IPL and boot logic remain in place. The Rust integration and
+experimental scaffold have not been fully tested on hardware.

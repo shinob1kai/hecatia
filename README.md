@@ -1,25 +1,29 @@
-# Hecatia - Nyx
+# Hecatia
 
-![Image of Hekate](https://user-images.githubusercontent.com/3665130/60391760-bc1e8c00-9afe-11e9-8b7a-b065873081b2.png)
+![Hekate banner](https://user-images.githubusercontent.com/3665130/60391760-bc1e8c00-9afe-11e9-8b7a-b065873081b2.png)
 
+Hecatia is a custom Nintendo Switch bootloader and graphical interface based on
+Hekate and Nyx. It builds on their existing boot and recovery tools with Hecatia
+branding, interface improvements, and experimental Rust components.
 
-Custom Graphical Nintendo Switch bootloader, firmware patcher, tools, and many more.
+**Current version:** Hecatia 1.1.0, based on Hekate 6.5.5 and Nyx 1.9.5.
+See the [changelog](./CHANGELOG.md) for release notes.
 
-Hecatia 1.1.0 is based on Hekate 6.5.5 and includes Rust components in Nyx.
-See [CHANGELOG.md](./CHANGELOG.md) for release notes.
+> The latest menu and Rust changes have not been fully tested on Switch hardware.
+> Back up your SD card configuration and custom resources before installing.
 
-
+Hecatia is maintained by Shinob1Kai. Hekate, Nyx, and other upstream project
+credits are listed at the end of this document.
 
 - [Features](#features)
+- [Building and packaging](#building-and-packaging)
 - [Bootloader folders and files](#bootloader-folders-and-files)
 - [Bootloader configuration](#bootloader-configuration)
-  * [hekate global Configuration keys/values](#hekate-global-configuration-keysvalues-when-entry-is-config)
-  * [Boot entry key/value combinations](#boot-entry-keyvalue-combinations)
-  * [Boot entry key/value combinations for Exosphère](#boot-entry-keyvalue-combinations-for-exosphère)
-  * [Payload storage](#payload-storage)
-  * [Nyx Configuration keys/values](#nyx-configuration-keysvalues-nyxini)
-
-
+  - [Hekate configuration](#hekate-configuration-keysvalues-section-config)
+  - [Boot entry configuration](#boot-entry-keyvalue-combinations)
+  - [Exosphère configuration](#boot-entry-keyvalue-combinations-for-exosphère)
+- [Payload storage](#payload-storage)
+- [Nyx configuration](#nyx-configuration-keysvalues-nyxini)
 
 ## Features
 
@@ -43,12 +47,19 @@ See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 - **Many other tools** like Archive Bit Fixer, Touch Calibration, SD/eMMC Benchmark, AutoRCM enabler and more
 
 
-## Bootloader folders and files
+## Building and packaging
 
-Building Nyx also requires Rust Nightly with the `rust-src` component. The
-toolchain configuration is provided in `Z. Rust Edition/rust-toolchain.toml`.
+Building requires devkitARM, a native C compiler and build tools, and Rust
+nightly with the `rust-src` component. Set `DEVKITARM` to your devkitARM
+installation, then run `make all` from the repository root. The Rust toolchain
+configuration is provided in `Z. Rust Edition/rust-toolchain.toml`.
 
-To create a ready-to-copy SD package after building Hecatia:
+The `hecatia-core` Rust library is integrated into Nyx; the separate Rust IPL
+experiment is **not a functional bootloader** and must not be used as a Switch
+payload. See the [Rust edition README](./Z.%20Rust%20Edition/README.md).
+
+Python is required for packaging. To create a ready-to-copy SD package after
+building Hecatia, provide an SD card containing a valid Nyx `res.pak`:
 
 ```powershell
 python package_hecatia.py --source-sd E:\
@@ -80,6 +91,10 @@ The package builder automatically uses `output/res.pak` built from
 Use `--overwrite` to rebuild an existing package and `--zip` to additionally
 create `dist/Hecatia-SD.zip`. Personal `hekate_ipl.ini` and `nyx.ini` files are
 not copied unless a boot configuration is explicitly supplied with `--config`.
+The package includes Hecatia's boot logo and background; back up any custom
+versions before copying it to your SD card.
+
+## Bootloader folders and files
 
 | Folder/File              | Description                                                           |
 | ------------------------ | --------------------------------------------------------------------- |

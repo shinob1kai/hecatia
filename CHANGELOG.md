@@ -2,18 +2,18 @@
 
 ## Hecatia v1.1.0
 
-### Oberfläche
-- Neuer Hecatia-Hintergrund und abgestimmte Fenster für Launch, More Configs und Werkzeuge.
-- Halbtransparente graue Textflächen und Dialoge für bessere Lesbarkeit.
-- Überarbeiteter Hecatia-Tab mit Credits, Rust-Hinweis und besser lesbarer Versionsanzeige.
-- Latest Boot zeigt unter dem Button nur den Namen des letzten Eintrags; die Quelle bleibt im Bestätigungsfenster sichtbar.
+### Interface
+- Added a new Hecatia background and matching windows for Launch, More Configs, and tools.
+- Improved readability with translucent gray text panels and dialogs.
+- Updated the Hecatia tab with credits, a Rust notice, and a more readable version label.
+- Latest Boot shows only the entry name below the button; its source remains visible in the confirmation dialog.
 
-### Technik
-- Erste Rust-Komponenten in Nyx prüfen BMP-Dateien und verarbeiten Latest-Boot-Daten.
-- Hecatia-Version auf 1.1.0 angehoben; die interne Update-Kennung ist `6.5.5i`.
-- Basiert weiterhin auf Hekate 6.5.5 und Nyx 1.9.5.
+### Technical changes
+- Added initial Rust components to Nyx for BMP validation and Latest Boot data handling.
+- Updated the Hecatia version to 1.1.0 and the internal update identifier to `6.5.5i`.
+- Continues to use Hekate 6.5.5 and Nyx 1.9.5 as its base.
 
-### Hinweise
-- Die neuesten Menü- und Rust-Änderungen sind noch nicht vollständig auf Switch-Hardware getestet.
-- Für den Quellcode-Build werden zusätzlich Rust Nightly und die Komponente `rust-src` benötigt.
-- Vor der Installation die SD-Karten-Konfiguration und eigene Ressourcen sichern. Das SD-Paket enthält keine persönliche `hekate_ipl.ini` oder `nyx.ini`, ersetzt aber mitgelieferte Ressourcen wie den Hintergrund.
+### Notes
+- The latest menu and Rust changes have not been fully tested on Switch hardware.
+- Building from source also requires Rust nightly and the `rust-src` component.
+- Back up your SD card configuration and custom resources before installation. The SD package does not include personal `hekate_ipl.ini` or `nyx.ini` files, but it does replace bundled resources such as the background.
