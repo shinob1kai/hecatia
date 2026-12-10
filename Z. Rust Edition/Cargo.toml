@@ -1,0 +1,17 @@
+[package]
+name = "hecatia-ipl"
+version = "0.1.0"
+edition = "2021"
+description = "Hecatia Rust Edition - no_std IPL skeleton for Tegra X1 BPMP (ARMv4T)"
+
+[dependencies]
+
+[profile.dev]
+panic = "abort"
+opt-level = "s"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1

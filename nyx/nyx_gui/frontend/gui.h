@@ -51,6 +51,7 @@ typedef struct _gui_status_bar_ctx
 extern lv_style_t hint_small_style;
 extern lv_style_t hint_small_style_white;
 extern lv_style_t monospace_text;
+void hecatia_style_text_background(lv_style_t *style);
 
 extern lv_obj_t *payload_list;
 extern lv_obj_t *autorcm_btn;
@@ -77,6 +78,11 @@ extern gui_status_bar_ctx status_bar;
 void nyx_launch_boot_entry(u8 boot_index, bool more_configs);
 void reload_nyx(lv_obj_t *obj, bool force);
 lv_img_dsc_t *bmp_to_lvimg_obj(const char *path);
+
+/* Hecatia Rust core (Z. Rust Edition/hecatia-core). */
+int hecatia_bmp_validate(const u8 *data, u32 len);
+int hecatia_parse_u8(const char *s);
+int hecatia_copy_entry_name(char *dst, u32 dst_size, const char *src);
 bool nyx_emmc_check_battery_enough();
 lv_res_t nyx_mbox_action(lv_obj_t * btns, const char * txt);
 lv_res_t nyx_win_close_action(lv_obj_t * btn);

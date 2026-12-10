@@ -2,11 +2,11 @@
 BLVERSION_MAJOR := 6
 BLVERSION_MINOR := 5
 BLVERSION_HOTFX := 5
-BLVERSION_REL   := 0x68 # ASCII "h" keeps Hecatia newer than legacy Hekate updates.
+BLVERSION_REL   := 0x69 # ASCII "i" marks Hecatia 1.1.0 as newer than 1.0.0.
 
 # Hecatia Version.
 HECATIAVERSION_MAJOR := 1
-HECATIAVERSION_MINOR := 0
+HECATIAVERSION_MINOR := 1
 HECATIAVERSION_HOTFX := 0
 HECATIAVERSION_REL   := 0
 

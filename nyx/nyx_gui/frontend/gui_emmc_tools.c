@@ -69,6 +69,8 @@ static void _create_window_backup_restore(emmcPartType_t type, const char* win_l
 	h_style.body.main_color = LV_COLOR_HEX(0x1d1d1d);
 	h_style.body.grad_color = h_style.body.main_color;
 	h_style.body.opa = LV_OPA_COVER;
+	if (hekate_bg)
+		hecatia_style_text_background(&h_style);
 
 	// Create log container.
 	lv_obj_t *h2 = lv_cont_create(win, h1);

@@ -122,9 +122,21 @@ clean:
 $(TARGET).bin: $(BUILDDIR)/$(TARGET).elf
 	@$(OBJCOPY) -S -O binary $< $(OUTPUTDIR)/$@
 
-$(BUILDDIR)/$(TARGET).elf: $(OBJS) $(TRACK_LDFLAGS)
+RUSTDIR := ./../Z. Rust Edition/hecatia-core
+RUSTLIB := $(BUILDDIR)/libhecatia_core.a
+
+.PHONY: rustcore
+rustcore: | $(BUILDDIR)
+	@echo -e "\nBuilding Hecatia Rust core"
+	@cd "$(RUSTDIR)" && cargo build --release
+	@cp "$(RUSTDIR)/target/armv4t-none-eabi/release/libhecatia_core.a" $(RUSTLIB)
+
+$(RUSTLIB): rustcore
+	@:
+
+$(BUILDDIR)/$(TARGET).elf: $(OBJS) $(RUSTLIB) $(TRACK_LDFLAGS)
 	@echo -ne "\r[100%] Linking $(TARGET).elf\033[K"
-	@$(CC) $(LDFLAGS) -T $(SOURCEDIR)/link.ld $(OBJS) -o $@
+	@$(CC) $(LDFLAGS) -T $(SOURCEDIR)/link.ld $(OBJS) $(RUSTLIB) -o $@
 	@printf "\n$(TARGET) was built with the following flags:\nCFLAGS:  $(CFLAGS)\nLDFLAGS: $(LDFLAGS)\n"
 
 $(BUILDDIR)/%.o: %.c $(TRACK_CFLAGS) | $(BUILDDIR)

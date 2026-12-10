@@ -5,6 +5,9 @@
 
 Custom Graphical Nintendo Switch bootloader, firmware patcher, tools, and many more.
 
+Hecatia 1.1.0 is based on Hekate 6.5.5 and includes Rust components in Nyx.
+See [CHANGELOG.md](./CHANGELOG.md) for release notes.
+
 
 
 - [Features](#features)
@@ -22,6 +25,7 @@ Custom Graphical Nintendo Switch bootloader, firmware patcher, tools, and many m
 
 - **Fully Configurable and Graphical** with Touchscreen and Joycon input support
 - **Launcher Style, Background and Color Themes**
+- **Hecatia menu styling** uses a dimmed custom background in Launch and standard tool windows, with translucent gray text panels and dialogs
 - **Hecatia Latest Boot** to repeat the last entered main or More Configs boot entry
 - **Autoboot Failsafe** returns immediately to Nyx when the selected entry, emuMMC path or boot files fail
 - **Optimized boot startup** with lazy emuMMC configuration loading, reusable INI buffers, in-place bootlogo preparation and cached Latest Boot resolution
@@ -40,6 +44,9 @@ Custom Graphical Nintendo Switch bootloader, firmware patcher, tools, and many m
 
 
 ## Bootloader folders and files
+
+Building Nyx also requires Rust Nightly with the `rust-src` component. The
+toolchain configuration is provided in `Z. Rust Edition/rust-toolchain.toml`.
 
 To create a ready-to-copy SD package after building Hecatia:
 
@@ -84,7 +91,7 @@ not copied unless a boot configuration is explicitly supplied with `--config`.
 |  \|__ hecatia_latest.ini | Last actually entered boot entry reference, used by Latest Boot.     |
 |  \|__ nyx.ini            | Nyx GUI configuration                                                 |
 |  \|__ patches.ini        | Add external patches. Can be skipped. A template can be found [here](./res/patches_template.ini) |
-|  \|__ update.bin         | If newer, it is loaded at boot. Hecatia uses the `6.5.5h` fork marker, so older Hekate 6.5.5.x update payloads are replaced instead of chainloaded. |
+|  \|__ update.bin         | If newer, it is loaded at boot. Hecatia 1.1.0 uses the `6.5.5i` fork marker, newer than Hecatia 1.0.0 and older Hekate 6.5.5.x update payloads. |
 | bootloader/ini/          | For individual inis. `More configs` menu. Autoboot is supported.   |
 | bootloader/res/          | Nyx user resources. Icons and more.                                   |
 |  \|__ background.bmp     | Nyx - Custom background. User provided.                               |

@@ -24,6 +24,8 @@
 #include "gui_tools.h"
 #include "gui_info.h"
 #include "gui_options.h"
+#include <libs/lvgl/lv_draw/lv_draw_img.h>
+#include <libs/lvgl/lv_draw/lv_draw_rect.h>
 #include <libs/lvgl/lv_themes/lv_theme_hekate.h>
 #include <libs/lvgl/lvgl.h>
 #include "../gfx/logos-gui.h"
@@ -62,6 +64,14 @@ lv_style_t tabview_btn_pr, tabview_btn_tgl_pr;
 lv_style_t mbox_darken;
 
 char *text_color;
+
+void hecatia_style_text_background(lv_style_t *style)
+{
+	style->body.main_color = LV_COLOR_HEX(0x303030);
+	style->body.grad_color = style->body.main_color;
+	style->body.opa = LV_OPA_70;
+	style->body.empty = 0;
+}
 
 typedef struct _jc_lv_driver_t
 {
@@ -670,6 +680,12 @@ lv_img_dsc_t *bmp_to_lvimg_obj(const char *path)
 		u32 offset;
 	};
 
+	if (!hecatia_bmp_validate(bitmap, fsize))
+	{
+		free(bitmap);
+		return NULL;
+	}
+
 	struct _bmp_data bmpData;
 
 	// Get values manually to avoid unaligned access.
@@ -924,6 +940,48 @@ lv_res_t nyx_win_close_action(lv_obj_t * btn)
 	return lv_win_close_action(btn);
 }
 
+static lv_design_func_t hecatia_window_base_design;
+static lv_style_t hecatia_window_overlay;
+
+static bool _hecatia_window_design(lv_obj_t *win, const lv_area_t *mask, lv_design_mode_t mode)
+{
+	bool result = hecatia_window_base_design(win, mask, mode);
+	if (mode == LV_DESIGN_DRAW_MAIN)
+	{
+		lv_area_t image_area;
+		lv_obj_get_coords(win, &image_area);
+		image_area.x2 = image_area.x1 + hekate_bg->header.w - 1;
+		image_area.y2 = image_area.y1 + hekate_bg->header.h - 1;
+		lv_draw_img(&image_area, mask, hekate_bg, &lv_style_plain, lv_obj_get_opa_scale(win));
+
+		lv_area_t window_area;
+		lv_obj_get_coords(win, &window_area);
+		lv_draw_rect(&window_area, mask, &hecatia_window_overlay, lv_obj_get_opa_scale(win));
+	}
+
+	return result;
+}
+
+static void _hecatia_style_window(lv_obj_t *win)
+{
+	if (!hekate_bg)
+		return;
+
+	static lv_style_t header;
+	lv_style_copy(&header, lv_theme_get_current()->win.header);
+	header.body.main_color = LV_COLOR_HEX(0x231315);
+	header.body.grad_color = header.body.main_color;
+
+	lv_style_copy(&hecatia_window_overlay, &lv_style_plain);
+	hecatia_window_overlay.body.main_color = LV_COLOR_BLACK;
+	hecatia_window_overlay.body.grad_color = LV_COLOR_BLACK;
+	hecatia_window_overlay.body.opa = LV_OPA_70;
+
+	hecatia_window_base_design = lv_obj_get_design_func(win);
+	lv_obj_set_design_func(win, _hecatia_window_design);
+	lv_win_set_style(win, LV_WIN_STYLE_HEADER, &header);
+}
+
 lv_obj_t *nyx_create_standard_window(const char *win_title, lv_action_t close_action)
 {
 	static lv_style_t win_bg_style;
@@ -936,6 +994,7 @@ lv_obj_t *nyx_create_standard_window(const char *win_title, lv_action_t close_ac
 	lv_win_set_title(win, win_title);
 	lv_win_set_style(win, LV_WIN_STYLE_BG, &win_bg_style);
 	lv_obj_set_size(win, LV_HOR_RES, LV_VER_RES);
+	_hecatia_style_window(win);
 
 	if (!close_action)
 		close_btn = lv_win_add_btn(win, NULL, SYMBOL_CLOSE" Close", nyx_win_close_action);
@@ -1338,13 +1397,26 @@ static void _create_text_button(lv_theme_t *th, lv_obj_t *parent, lv_obj_t *btn,
 
 static void _create_tab_about(lv_theme_t * th, lv_obj_t * parent)
 {
+	static lv_style_t about_text_style;
+	lv_style_copy(&about_text_style, &monospace_text);
+	hecatia_style_text_background(&about_text_style);
+	about_text_style.body.padding.hor = 6;
+	about_text_style.body.padding.ver = 6;
+
+	lv_obj_t *credits_bg = lv_obj_create(parent, NULL);
+	lv_obj_set_style(credits_bg, &about_text_style);
+	lv_obj_set_click(credits_bg, false);
+
 	lv_obj_t * lbl_credits = lv_label_create(parent, NULL);
 
 	lv_obj_align(lbl_credits, NULL, LV_ALIGN_IN_TOP_LEFT, LV_DPI / 2, LV_DPI / 2);
 	lv_label_set_style(lbl_credits, &monospace_text);
 	lv_label_set_recolor(lbl_credits, true);
 	lv_label_set_static_text(lbl_credits,
-		"#E04839 Hecatia# (c) 2018,      #C7EA46 naehrwert#, #C7EA46 st4rk#\n"
+		"#E04839 Hecatia# (c) 2026, #C7EA46 Shinob1Kai#\n"
+		"        Includes Rust components\n"
+		"\n"
+		"#C7EA46 Hekate# (c) 2018,      #C7EA46 naehrwert#, #C7EA46 st4rk#\n"
 		"       (c) 2018-2026, #C7EA46 CTCaer#\n"
 		"\n"
 		"#C7EA46 Nyx#    (c) 2019-2026, #C7EA46 CTCaer#\n"
@@ -1357,18 +1429,23 @@ static void _create_tab_about(lv_theme_t * th, lv_obj_t * parent)
 		"\n"
 		"Open source and free packages used:                    \n" // Label width alignment padding.
 		" - Littlev Graphics Library,\n"
-		"   Copyright (c) 2016-2018, Gabor Kiss-Vamosi\n\n"
+		"   Copyright (c) 2016-2018, Gabor Kiss-Vamosi\n"
 		" - FatFs R0.13c,\n"
 		"   Copyright (c) 2006-2018, ChaN\n"
-		"   Copyright (c) 2018-2022, CTCaer\n\n"
+		"   Copyright (c) 2018-2022, CTCaer\n"
 		" - bcl-1.2.0,\n"
-		"   Copyright (c) 2003-2006, Marcus Geelnard\n\n"
+		"   Copyright (c) 2003-2006, Marcus Geelnard\n"
 		" - blz,\n"
-		"   Copyright (c) 2018, SciresM\n\n"
+		"   Copyright (c) 2018, SciresM\n"
 		" - elfload,\n"
 		"   Copyright (c) 2014, Owen Shepherd\n"
 		"   Copyright (c) 2018, M4xw"
 	);
+
+	// Keep the padded label width for the artwork, but not for its background.
+	lv_obj_set_size(credits_bg, lv_obj_get_width(lbl_credits) - LV_DPI / 4 + 12,
+		lv_obj_get_height(lbl_credits) + 12);
+	lv_obj_align(credits_bg, lbl_credits, LV_ALIGN_IN_TOP_LEFT, -6, -6);
 
 	lv_obj_t * lbl_octopus = lv_label_create(parent, NULL);
 	lv_obj_align(lbl_octopus, lbl_credits, LV_ALIGN_OUT_RIGHT_TOP, -LV_DPI / 10, 0);
@@ -1408,7 +1485,8 @@ static void _create_tab_about(lv_theme_t * th, lv_obj_t * parent)
 	s_printf(version, "Nyx %s%d.%d.%d%c", NYX_VER_RL ? "v" : "", NYX_VER_MJ, NYX_VER_MN, NYX_VER_HF, NYX_VER_RL > 'A' ? NYX_VER_RL : 0);
 	lv_obj_t * lbl_ver = lv_label_create(parent, NULL);
 	lv_obj_align(lbl_ver, ctcaer_img, LV_ALIGN_OUT_BOTTOM_RIGHT, -LV_DPI / 20, LV_DPI / 4);
-	lv_label_set_style(lbl_ver, &monospace_text);
+	lv_label_set_style(lbl_ver, &about_text_style);
+	lv_label_set_body_draw(lbl_ver, true);
 	lv_label_set_text(lbl_ver, version);
 }
 
@@ -1499,6 +1577,13 @@ static lv_res_t _create_mbox_payloads(lv_obj_t *btn)
 	payload_list = list;
 	lv_obj_set_size(list, LV_HOR_RES * 3 / 7, LV_VER_RES * 3 / 7);
 	lv_list_set_single_mode(list, true);
+	if (hekate_bg)
+	{
+		static lv_style_t payload_list_bg;
+		lv_style_copy(&payload_list_bg, lv_theme_get_current()->list.bg);
+		payload_list_bg.body.opa = LV_OPA_TRANSP;
+		lv_list_set_style(list, LV_LIST_STYLE_BG, &payload_list_bg);
+	}
 
 	if (sd_mount())
 	{
@@ -1620,6 +1705,7 @@ static lv_obj_t *create_window_launch(const char *win_title)
 	}
 
 	lv_win_set_style(win, LV_WIN_STYLE_BG, &win_bg_style);
+	_hecatia_style_window(win);
 
 	close_btn = lv_win_add_btn(win, NULL, SYMBOL_CLOSE" Close", _win_launch_close_action);
 
@@ -2166,14 +2252,17 @@ static void _create_tab_home(lv_theme_t *th, lv_obj_t *parent)
 	lv_obj_t *btn_latest_boot = lv_btn_create(parent, NULL);
 	_create_text_button(th, NULL, btn_latest_boot,
 		SYMBOL_REBOOT" Latest Boot", create_window_latest_boot);
+	lv_btn_set_fit(btn_latest_boot, false, true);
 	lv_obj_set_width(btn_latest_boot, 256);
 	lv_obj_set_pos(btn_latest_boot, 330, 448);
 
 	lv_obj_t *lbl_latest_boot = lv_label_create(parent, NULL);
 	lv_label_set_style(lbl_latest_boot, th->label.prim);
 	lv_label_set_recolor(lbl_latest_boot, true);
-	lv_obj_set_size(lbl_latest_boot, lv_obj_get_width(btn_latest_boot), 30);
 	lv_label_set_long_mode(lbl_latest_boot, LV_LABEL_LONG_ROLL);
+	lv_label_set_align(lbl_latest_boot, LV_LABEL_ALIGN_CENTER);
+	lv_obj_set_size(lbl_latest_boot, lv_obj_get_width(btn_latest_boot),
+		lv_font_get_height(th->label.prim->text.font));
 	char latest_boot_summary[192];
 	if (hecatia_get_latest_boot_summary(
 		latest_boot_summary, sizeof(latest_boot_summary)))
@@ -2328,6 +2417,20 @@ void nyx_check_ini_changes()
 
 static lv_res_t _show_hide_save_button(lv_obj_t *tv, uint16_t tab_idx)
 {
+	if (hekate_bg)
+	{
+		lv_theme_t *th = lv_theme_get_current();
+		static lv_style_t about_tab_rel, about_tab_pr;
+		lv_style_copy(&about_tab_rel, th->tabview.btn.tgl_rel);
+		lv_style_copy(&about_tab_pr, &tabview_btn_tgl_pr);
+		about_tab_rel.text.color = LV_COLOR_HEX(0xFFF0F0);
+		about_tab_pr.text.color = about_tab_rel.text.color;
+		lv_tabview_set_style(tv, LV_TABVIEW_STYLE_BTN_TGL_REL,
+			tab_idx == 0 ? &about_tab_rel : th->tabview.btn.tgl_rel);
+		lv_tabview_set_style(tv, LV_TABVIEW_STYLE_BTN_TGL_PR,
+			tab_idx == 0 ? &about_tab_pr : &tabview_btn_tgl_pr);
+	}
+
 	if (tab_idx == 4) // Options.
 	{
 		lv_btn_set_action(status_bar.mid, LV_BTN_ACTION_CLICK, _save_options_action);
@@ -2347,6 +2450,20 @@ static lv_res_t _show_hide_save_button(lv_obj_t *tv, uint16_t tab_idx)
 
 static void _nyx_set_default_styles(lv_theme_t * th)
 {
+	if (hekate_bg)
+	{
+		static lv_style_t hecatia_mbox_bg, hecatia_cont_bg;
+		lv_style_copy(&hecatia_mbox_bg, th->mbox.bg);
+		hecatia_style_text_background(&hecatia_mbox_bg);
+		hecatia_mbox_bg.body.border.color = LV_COLOR_HEX(0x88333A);
+		hecatia_mbox_bg.body.border.width = 2;
+		th->mbox.bg = &hecatia_mbox_bg;
+
+		lv_style_copy(&hecatia_cont_bg, th->cont);
+		hecatia_style_text_background(&hecatia_cont_bg);
+		th->cont = &hecatia_cont_bg;
+	}
+
 	lv_style_copy(&mbox_darken, &lv_style_plain);
 	mbox_darken.body.main_color = LV_COLOR_BLACK;
 	mbox_darken.body.grad_color = mbox_darken.body.main_color;

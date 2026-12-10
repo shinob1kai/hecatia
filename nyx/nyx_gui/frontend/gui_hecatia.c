@@ -40,12 +40,7 @@ static bool latest_boot_valid;
 
 static bool _copy_entry_name(char *dst, const char *src)
 {
-	size_t len = strlen(src);
-	if (len >= HECATIA_ENTRY_NAME_SIZE)
-		return false;
-
-	memcpy(dst, src, len + 1);
-	return true;
+	return hecatia_copy_entry_name(dst, HECATIA_ENTRY_NAME_SIZE, src) != 0;
 }
 
 static bool _parse_latest_reference()
@@ -77,7 +72,10 @@ static bool _parse_latest_reference()
 			if (!strcmp(kv->key, "source"))
 				source = kv->val;
 			else if (!strcmp(kv->key, "index"))
-				boot_index = (u8)atoi(kv->val);
+			{
+				int parsed = hecatia_parse_u8(kv->val);
+				boot_index = parsed < 0 ? 0 : (u8)parsed;
+			}
 			else if (!strcmp(kv->key, "name"))
 				name = kv->val;
 		}
@@ -246,13 +244,10 @@ bool hecatia_get_latest_boot_summary(char *summary, u32 summary_size)
 	if (!_load_latest_boot())
 		return false;
 
-	char text[HECATIA_ENTRY_NAME_SIZE + 48];
-	s_printf(text, "%s  "SYMBOL_DOT"  %s",
-		latest_boot.name, _entry_source_name());
-	if (strlen(text) >= summary_size)
+	if (strlen(latest_boot.name) >= summary_size)
 		return false;
 
-	strcpy(summary, text);
+	strcpy(summary, latest_boot.name);
 	return true;
 }
 
